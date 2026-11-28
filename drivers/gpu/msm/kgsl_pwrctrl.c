@@ -384,7 +384,7 @@ unsigned int kgsl_pwrctrl_adjust_pwrlevel(struct kgsl_device *device,
 				unsigned int new_level)
 {
 	struct kgsl_pwrctrl *pwr = &device->pwrctrl;
-	unsigned int old_level = pwr->active_pwrlevel;
+	__maybe_unused unsigned int old_level = pwr->active_pwrlevel;
 
 	/* If a pwr constraint is expired, remove it */
 	if ((pwr->constraint.type != KGSL_CONSTRAINT_NONE) &&
@@ -421,7 +421,7 @@ void kgsl_pwrctrl_pwrlevel_change(struct kgsl_device *device,
 {
 	struct kgsl_pwrctrl *pwr = &device->pwrctrl;
 	struct kgsl_pwrlevel *pwrlevel;
-	unsigned int old_level = pwr->active_pwrlevel;
+	__maybe_unused unsigned int old_level = pwr->active_pwrlevel;
 
 	new_level = kgsl_pwrctrl_adjust_pwrlevel(device, new_level);
 
@@ -2315,7 +2315,11 @@ int kgsl_pwrctrl_init(struct kgsl_device *device)
 	/* Initialize the user and thermal clock constraints */
 
 	pwr->max_pwrlevel = 0;
-	pwr->min_pwrlevel = pwr->num_pwrlevels - 2;
+	if (of_property_read_u32(pdev->dev.of_node, "qcom,min-pwrlevel",
+			&pwr->min_pwrlevel)) {
+		if (pwr->min_pwrlevel == 0)
+			pwr->min_pwrlevel = pwr->num_pwrlevels - 2;
+	}
 	pwr->thermal_pwrlevel = 0;
 	pwr->thermal_pwrlevel_floor = pwr->min_pwrlevel;
 
@@ -2788,7 +2792,6 @@ static int _wake(struct kgsl_device *device)
 {
 	struct kgsl_pwrctrl *pwr = &device->pwrctrl;
 	int status = 0;
-	unsigned int state = device->state;
 
 	switch (device->state) {
 	case KGSL_STATE_SUSPEND:
@@ -3479,7 +3482,7 @@ void kgsl_pwrctrl_set_default_gpu_pwrlevel(struct kgsl_device *device)
 {
 	struct kgsl_pwrctrl *pwr = &device->pwrctrl;
 	unsigned int new_level = pwr->default_pwrlevel;
-	unsigned int old_level = pwr->active_pwrlevel;
+	__maybe_unused unsigned int old_level = pwr->active_pwrlevel;
 
 	/*
 	 * Update the level according to any thermal,

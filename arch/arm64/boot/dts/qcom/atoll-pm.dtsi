@@ -137,7 +137,7 @@
 					qcom,psci-cpu-mode = <0x3>;
 					qcom,entry-latency-us = <523>;
 					qcom,exit-latency-us = <1244>;
-					qcom,min-residency-us = <2207>;
+					qcom,min-residency-us = <8000>;
 					qcom,is-reset;
 					qcom,use-broadcast-timer;
 				};
@@ -148,7 +148,7 @@
 					qcom,psci-cpu-mode = <0x4>;
 					qcom,entry-latency-us = <526>;
 					qcom,exit-latency-us = <1854>;
-					qcom,min-residency-us = <5555>;
+					qcom,min-residency-us = <12000>;
 					qcom,is-reset;
 					qcom,use-broadcast-timer;
 				};

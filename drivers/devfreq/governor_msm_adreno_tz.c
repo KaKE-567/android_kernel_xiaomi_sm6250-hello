@@ -39,10 +39,11 @@ static DEFINE_SPINLOCK(suspend_lock);
 #define MAX_TZ_VERSION		0
 
 /*
- * CEILING is 50msec, larger than any standard
- * frame length, but less than the idle timer.
+ * CEILING is 10msec (was 50msec), ensuring any single-frame workload
+ * spike (e.g. particle burst / close encounter) approaching the 16.66ms
+ * 60 FPS frame deadline triggers an instant frequency burst to max level.
  */
-#define CEILING			50000
+#define CEILING			10000
 #define TZ_RESET_ID		0x3
 #define TZ_UPDATE_ID		0x4
 #define TZ_INIT_ID		0x6
