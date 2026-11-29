@@ -681,7 +681,13 @@ static void irq_work_routine(struct work_struct *work)
 	} else
 		p_tas2562->mn_err_code &= ~ERROR_BROWNOUT;
 
-		goto reload;
+		/* Clear latched interrupts so the IRQ line unasserts */
+		p_tas2562->update_bits(p_tas2562, chn,
+			TAS2562_INTERRUPTCONFIGURATION,
+			TAS2562_INTERRUPTCONFIGURATION_LTCHINTCLEAR_MASK,
+			TAS2562_INTERRUPTCONFIGURATION_LTCHINTCLEAR);
+		p_tas2562->reload_count = 0;
+		goto end;
 	} else {
 		n_counter = 2;
 
@@ -754,9 +760,15 @@ static void irq_work_routine(struct work_struct *work)
 	if (n_result < 0)
 		goto reload;
 
+	p_tas2562->reload_count = 0;
 	goto end;
 
 reload:
+	if (++p_tas2562->reload_count > 3) {
+		dev_err(p_tas2562->dev, "%s: Max reload retries exceeded, resetting counter and aborting\n", __func__);
+		p_tas2562->reload_count = 0;
+		goto end;
+	}
 	/* hardware reset and reload */
 	tas2562_load_config(p_tas2562);
 
@@ -829,8 +841,8 @@ static int tas2562_pm_suspend(struct device *dev)
 {
 	struct tas2562_priv *p_tas2562 = dev_get_drvdata(dev);
 
-	if(!p_tas2562){
-		dev_err(p_tas2562->dev, "drvdata is NULL\n");
+	if (!p_tas2562) {
+		dev_err(dev, "drvdata is NULL\n");
 		return -EINVAL;
 	}
 
@@ -844,8 +856,8 @@ static int tas2562_pm_resume(struct device *dev)
 {
 	struct tas2562_priv *p_tas2562 = dev_get_drvdata(dev);
 
-	if(!p_tas2562){
-		dev_err(p_tas2562->dev, "drvdata is NULL\n");
+	if (!p_tas2562) {
+		dev_err(dev, "drvdata is NULL\n");
 		return -EINVAL;
 	}
 	mutex_lock(&p_tas2562->codec_lock);
@@ -855,23 +867,29 @@ static int tas2562_pm_resume(struct device *dev)
 }
 
 #ifdef CONFIG_TAS25XX_ALGO
-/*TODO: FIX Use of private data causes crash*/
 struct tas2562_priv *g_p_tas2562;
 void tas2562_software_reset(void *prv_data)
 {
-	(void)prv_data;
+	struct tas2562_priv *p_tas2562 = prv_data ? (struct tas2562_priv *)prv_data : g_p_tas2562;
 	pr_err("[TI-SmartPA:%s]\n", __func__);
-	schedule_delayed_work(&g_p_tas2562->dc_work, msecs_to_jiffies(10));
+	if (p_tas2562)
+		schedule_delayed_work(&p_tas2562->dc_work, msecs_to_jiffies(10));
 }
 
 static void dc_work_routine(struct work_struct *work)
 {
-	(void)work;
+	struct tas2562_priv *p_tas2562 = container_of(work, struct tas2562_priv, dc_work.work);
+	if (!p_tas2562)
+		p_tas2562 = g_p_tas2562;
+	if (!p_tas2562)
+		return;
+
 	pr_err("[TI-SmartPA:%s]\n", __func__);
-	tas2562_enable_irq(g_p_tas2562, false);
-	g_p_tas2562->write(g_p_tas2562, channel_both, TAS2562_SOFTWARERESET,
+	tas2562_enable_irq(p_tas2562, false);
+	p_tas2562->write(p_tas2562, channel_both, TAS2562_SOFTWARERESET,
 		TAS2562_SOFTWARERESET_SOFTWARERESET_RESET);
 	msleep(20);
+	tas2562_enable_irq(p_tas2562, true);
 }
 #endif /*CONFIG_TAS25XX_ALGO*/
 
@@ -1149,6 +1167,14 @@ static int tas2562_i2c_remove(struct i2c_client *p_client)
 #ifdef CONFIG_TAS2562_MISC
 	tas2562_deregister_misc(p_tas2562);
 	mutex_destroy(&p_tas2562->file_lock);
+#endif
+
+#ifdef CONFIG_TAS25XX_ALGO
+	if (g_p_tas2562 == p_tas2562) {
+		register_tas2562_reset_func(NULL, NULL);
+		g_p_tas2562 = NULL;
+	}
+	cancel_delayed_work_sync(&p_tas2562->dc_work);
 #endif
 
 	if (gpio_is_valid(p_tas2562->mn_reset_gpio))

@@ -648,6 +648,7 @@ int (*runtime_resume)(struct tas2562_priv *p_tas2562);
 bool mb_runtime_suspend;
 
 unsigned int mn_err_code;
+int reload_count;
 #ifdef CONFIG_TAS2562_CODEC
 struct mutex codec_lock;
 #endif

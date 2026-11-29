@@ -2075,10 +2075,11 @@ static int32_t tas_smartamp_algo_callback(uint32_t opcode, uint32_t *payload,
     }
 
     /*For DC-Detect*/
-    if(param_hdr.param_id == CAPI_V2_TAS_SA_DC_DETECT)
+    if (param_hdr.param_id == CAPI_V2_TAS_SA_DC_DETECT)
     {
         pr_err("[TI-SmartPA:%s] Detected DC, Calling TAS2562 Software Reset \n", __func__);
-        ta2562_sw_reset(prv_tas2562_data);
+        if (ta2562_sw_reset && prv_tas2562_data)
+            ta2562_sw_reset(prv_tas2562_data);
     }
 
     data_dest = (u32 *) &this_afe.tas_calib_data;
