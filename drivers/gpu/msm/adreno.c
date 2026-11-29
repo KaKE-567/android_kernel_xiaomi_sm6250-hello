@@ -849,7 +849,6 @@ static void adreno_of_get_initial_pwrlevel(struct adreno_device *adreno_dev,
 	struct kgsl_device *device = KGSL_DEVICE(adreno_dev);
 	struct kgsl_pwrctrl *pwr = &device->pwrctrl;
 	int init_level = 1;
-	int min_level = -1;
 
 	of_property_read_u32(node, "qcom,initial-pwrlevel", &init_level);
 
@@ -858,11 +857,6 @@ static void adreno_of_get_initial_pwrlevel(struct adreno_device *adreno_dev,
 
 	pwr->active_pwrlevel = init_level;
 	pwr->default_pwrlevel = init_level;
-
-	if (!of_property_read_u32(node, "qcom,min-pwrlevel", &min_level)) {
-		if (min_level >= 0 && min_level < pwr->num_pwrlevels - 1)
-			pwr->min_pwrlevel = min_level;
-	}
 }
 
 static int adreno_of_get_legacy_pwrlevels(struct adreno_device *adreno_dev,

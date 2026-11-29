@@ -2315,11 +2315,7 @@ int kgsl_pwrctrl_init(struct kgsl_device *device)
 	/* Initialize the user and thermal clock constraints */
 
 	pwr->max_pwrlevel = 0;
-	if (of_property_read_u32(pdev->dev.of_node, "qcom,min-pwrlevel",
-			&pwr->min_pwrlevel)) {
-		if (pwr->min_pwrlevel == 0)
-			pwr->min_pwrlevel = pwr->num_pwrlevels - 2;
-	}
+	pwr->min_pwrlevel = pwr->num_pwrlevels - 2;
 	pwr->thermal_pwrlevel = 0;
 	pwr->thermal_pwrlevel_floor = pwr->min_pwrlevel;
 

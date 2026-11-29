@@ -68,7 +68,6 @@
 
 		/* <HZ/12> */
 		qcom,idle-timeout = <64>;
-		qcom,no-nap;
 
 		qcom,highest-bank-bit = <14>;
 
@@ -180,8 +179,8 @@
 
 				qcom,speed-bin = <0>;
 
-				qcom,initial-pwrlevel = <4>;
-				qcom,ca-target-pwrlevel = <3>;
+				qcom,initial-pwrlevel = <7>;
+				qcom,ca-target-pwrlevel = <5>;
 
 				qcom,gpu-pwrlevel@0 {
 					reg = <0>;
@@ -270,8 +269,8 @@
 
 				qcom,speed-bin = <172>;
 
-				qcom,initial-pwrlevel = <4>;
-				qcom,ca-target-pwrlevel = <3>;
+				qcom,initial-pwrlevel = <7>;
+				qcom,ca-target-pwrlevel = <5>;
 
 				qcom,gpu-pwrlevel@0 {
 					reg = <0>;
@@ -360,8 +359,8 @@
 
 				qcom,speed-bin = <146>;
 
-				qcom,initial-pwrlevel = <3>;
-				qcom,ca-target-pwrlevel = <2>;
+				qcom,initial-pwrlevel = <6>;
+				qcom,ca-target-pwrlevel = <4>;
 
 				qcom,gpu-pwrlevel@0 {
 					reg = <0>;
@@ -441,8 +440,8 @@
 
 				qcom,speed-bin = <128>;
 
-				qcom,initial-pwrlevel = <2>;
-				qcom,ca-target-pwrlevel = <1>;
+				qcom,initial-pwrlevel = <5>;
+				qcom,ca-target-pwrlevel = <3>;
 
 				/* NOM_L1 */
 				qcom,gpu-pwrlevel@0 {
@@ -514,8 +513,8 @@
 
 				qcom,speed-bin = <167>;
 
-				qcom,initial-pwrlevel = <3>;
-				qcom,ca-target-pwrlevel = <2>;
+				qcom,initial-pwrlevel = <6>;
+				qcom,ca-target-pwrlevel = <4>;
 
 				/* TURBO */
 				qcom,gpu-pwrlevel@0 {
