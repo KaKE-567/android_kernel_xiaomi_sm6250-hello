@@ -3538,7 +3538,7 @@
 			qcom,speed-bin = <0>;
 
 			qcom,initial-pwrlevel = <6>;
-			qcom,ca-target-pwrlevel = <5>;
+			qcom,ca-target-pwrlevel = <3>;
 
 			/* TURBO_L1 */
 			qcom,gpu-pwrlevel@0 {
@@ -3620,7 +3620,7 @@
 			qcom,speed-bin = <174>;
 
 			qcom,initial-pwrlevel = <6>;
-			qcom,ca-target-pwrlevel = <5>;
+			qcom,ca-target-pwrlevel = <3>;
 
 			/* TURBO_L1 */
 			qcom,gpu-pwrlevel@0 {
@@ -3702,7 +3702,7 @@
 			qcom,speed-bin = <169>;
 
 			qcom,initial-pwrlevel = <5>;
-			qcom,ca-target-pwrlevel = <4>;
+			qcom,ca-target-pwrlevel = <2>;
 
 			/* TURBO */
 			qcom,gpu-pwrlevel@0 {
@@ -3775,7 +3775,7 @@
 			qcom,speed-bin = <130>;
 
 			qcom,initial-pwrlevel = <4>;
-			qcom,ca-target-pwrlevel = <3>;
+			qcom,ca-target-pwrlevel = <1>;
 
 			/* NOM_L1 */
 			qcom,gpu-pwrlevel@0 {
@@ -3839,7 +3839,7 @@
 			qcom,speed-bin = <107>;
 
 			qcom,initial-pwrlevel = <3>;
-			qcom,ca-target-pwrlevel = <2>;
+			qcom,ca-target-pwrlevel = <0>;
 
 			/* NOM */
 			qcom,gpu-pwrlevel@0 {
@@ -3894,7 +3894,7 @@
 			qcom,speed-bin = <159>;
 
 			qcom,initial-pwrlevel = <5>;
-			qcom,ca-target-pwrlevel = <4>;
+			qcom,ca-target-pwrlevel = <2>;
 
 			/* NOM_L1 */
 			qcom,gpu-pwrlevel@0 {

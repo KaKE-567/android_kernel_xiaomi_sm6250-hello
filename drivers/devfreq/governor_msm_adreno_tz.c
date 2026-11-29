@@ -39,11 +39,10 @@ static DEFINE_SPINLOCK(suspend_lock);
 #define MAX_TZ_VERSION		0
 
 /*
- * CEILING is 25msec, ensuring true multi-frame stalls trigger an instant
- * frequency burst to max level, while preventing normal 10-15ms 60 FPS
- * frames from overheating the Adreno 618 into thermal throttling.
+ * CEILING is 7msec (70% load within 10ms sampling interval) to trigger
+ * frequency burst during weapon fire and door opening without thermal runaway.
  */
-#define CEILING			25000
+#define CEILING			7000
 #define TZ_RESET_ID		0x3
 #define TZ_UPDATE_ID		0x4
 #define TZ_INIT_ID		0x6
@@ -385,7 +384,7 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 	 */
 	if (!priv->disable_busy_time_burst &&
 			priv->bin.busy_time > CEILING) {
-		val = -1 * level;
+		val = (level > 2) ? (2 - level) : -1;
 	} else {
 
 		scm_data[0] = level;
