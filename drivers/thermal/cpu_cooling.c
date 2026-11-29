@@ -686,8 +686,8 @@ static int cpufreq_set_cur_state(struct thermal_cooling_device *cdev,
 	prev_state = cpufreq_cdev->cpufreq_state;
 	cpufreq_cdev->cpufreq_state = state;
 	mutex_unlock(&core_isolate_lock);
-	/* If state is the last, isolate the CPU */
-	if (state == cpufreq_cdev->max_level) {
+	/* If state is the last, isolate the CPU (except big cores 6 & 7) */
+	if (state == cpufreq_cdev->max_level && cpu < 6) {
 		if (cpu_online(cpu) &&
 			(!cpumask_test_and_set_cpu(cpu,
 			&cpus_isolated_by_thermal))) {
@@ -717,6 +717,8 @@ static int cpufreq_set_cur_state(struct thermal_cooling_device *cdev,
 	}
 update_frequency:
 	clip_freq = cpufreq_cdev->freq_table[state].frequency;
+	if (cpu >= 6 && clip_freq < 1113600)
+		clip_freq = 1113600;
 	cpufreq_cdev->cpufreq_state = state;
 	cpufreq_cdev->clipped_freq = clip_freq;
 

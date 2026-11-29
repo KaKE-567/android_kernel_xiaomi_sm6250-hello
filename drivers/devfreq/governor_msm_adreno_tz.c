@@ -39,11 +39,11 @@ static DEFINE_SPINLOCK(suspend_lock);
 #define MAX_TZ_VERSION		0
 
 /*
- * CEILING is 10msec (was 50msec), ensuring any single-frame workload
- * spike (e.g. particle burst / close encounter) approaching the 16.66ms
- * 60 FPS frame deadline triggers an instant frequency burst to max level.
+ * CEILING is 25msec, ensuring true multi-frame stalls trigger an instant
+ * frequency burst to max level, while preventing normal 10-15ms 60 FPS
+ * frames from overheating the Adreno 618 into thermal throttling.
  */
-#define CEILING			10000
+#define CEILING			25000
 #define TZ_RESET_ID		0x3
 #define TZ_UPDATE_ID		0x4
 #define TZ_INIT_ID		0x6
