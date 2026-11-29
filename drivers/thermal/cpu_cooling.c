@@ -717,8 +717,8 @@ static int cpufreq_set_cur_state(struct thermal_cooling_device *cdev,
 	}
 update_frequency:
 	clip_freq = cpufreq_cdev->freq_table[state].frequency;
-	if (cpu >= 6 && clip_freq < 1113600)
-		clip_freq = 1113600;
+	if (cpu >= 6 && clip_freq < 1555200)
+		clip_freq = 1555200;
 	cpufreq_cdev->cpufreq_state = state;
 	cpufreq_cdev->clipped_freq = clip_freq;
 

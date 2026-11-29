@@ -384,7 +384,7 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 	 */
 	if (!priv->disable_busy_time_burst &&
 			priv->bin.busy_time > CEILING) {
-		val = (level > 2) ? (2 - level) : -1;
+		val = (level > 1) ? (1 - level) : -1;
 	} else {
 
 		scm_data[0] = level;
