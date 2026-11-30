@@ -329,6 +329,10 @@ void audit_log_lost(const char *message)
 
 	atomic_inc(&audit_lost);
 
+	/* Never spam dmesg with rate limit warnings */
+	if (message && !strcmp(message, "rate limit exceeded"))
+		return;
+
 	print = (audit_failure == AUDIT_FAIL_PANIC || !audit_rate_limit);
 
 	if (!print) {

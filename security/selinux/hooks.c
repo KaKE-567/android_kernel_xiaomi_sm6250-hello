@@ -3077,9 +3077,13 @@ static noinline int audit_inode_permission(struct inode *inode,
 {
 #ifdef CONFIG_AUDIT
 	struct common_audit_data ad;
-	struct inode_security_struct *isec = inode->i_security;
+	struct inode_security_struct *isec;
 	int rc;
 
+	if (!result && denied)
+		return 0;
+
+	isec = inode->i_security;
 	ad.type = LSM_AUDIT_DATA_INODE;
 	ad.u.inode = inode;
 
