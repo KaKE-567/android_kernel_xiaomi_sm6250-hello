@@ -75,7 +75,14 @@
 #define PAGE_SHARED_EXEC	__pgprot(_PAGE_DEFAULT | PTE_USER | PTE_NG | PTE_PXN | PTE_WRITE)
 #define PAGE_READONLY		__pgprot(_PAGE_DEFAULT | PTE_USER | PTE_RDONLY | PTE_NG | PTE_PXN | PTE_UXN)
 #define PAGE_READONLY_EXEC	__pgprot(_PAGE_DEFAULT | PTE_USER | PTE_RDONLY | PTE_NG | PTE_PXN)
-#define PAGE_EXECONLY		__pgprot(_PAGE_DEFAULT | PTE_RDONLY | PTE_NG | PTE_PXN)
+/*
+ * Disable userspace execute-only enforcement by mapping PAGE_EXECONLY as
+ * readable and executable (PAGE_READONLY_EXEC), ensuring EL0 instruction
+ * pages have PTE_USER read permission to prevent SEGV_ACCERR crashes when
+ * hooking frameworks (e.g. Zygisk) read instructions from --xp segments.
+ * W^X is strictly enforced (PTE_WRITE is not set).
+ */
+#define PAGE_EXECONLY		PAGE_READONLY_EXEC
 
 #define __P000  PAGE_NONE
 #define __P001  PAGE_READONLY
