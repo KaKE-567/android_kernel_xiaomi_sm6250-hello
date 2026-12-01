@@ -43,6 +43,7 @@ static DEFINE_SPINLOCK(suspend_lock);
  * frequency burst during weapon fire and door opening without thermal runaway.
  */
 #define CEILING			7000
+#define DOWNSCALE_HYSTERESIS	4
 #define TZ_RESET_ID		0x3
 #define TZ_UPDATE_ID		0x4
 #define TZ_INIT_ID		0x6
@@ -61,6 +62,7 @@ static DEFINE_SPINLOCK(suspend_lock);
 static u64 suspend_time;
 static u64 suspend_start;
 static unsigned long acc_total, acc_relative_busy;
+static unsigned int downscale_count;
 
 /*
  * Returns GPU suspend time in millisecond.
@@ -341,6 +343,7 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 	struct devfreq_msm_adreno_tz_data *priv = devfreq->data;
 	struct devfreq_dev_status stats;
 	int val, level = 0;
+	int max_level;
 	unsigned int scm_data[4];
 	int context_count = 0;
 
@@ -398,14 +401,32 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 	priv->bin.busy_time = 0;
 
 	/*
+	 * Require sustained low-load samples before downclocking, step down by
+	 * one level at a time, and keep active rendering above 267 MHz.
+	 */
+	if (val > 0) {
+		if (++downscale_count < DOWNSCALE_HYSTERESIS) {
+			val = 0;
+		} else {
+			downscale_count = 0;
+			val = 1;
+		}
+	} else {
+		downscale_count = 0;
+	}
+
+	/*
 	 * If the decision is to move to a different level, make sure the GPU
 	 * frequency changes.
 	 */
 	if (val) {
 		level += val;
 		level = max(level, 0);
-		level = min_t(int, level, devfreq->profile->max_state - 1);
 	}
+	max_level = (context_count > 0) ?
+		max_t(int, 0, devfreq->profile->max_state - 2) :
+		(devfreq->profile->max_state - 1);
+	level = min(level, max_level);
 
 	*freq = devfreq->profile->freq_table[level];
 	return 0;
@@ -450,6 +471,8 @@ static int tz_start(struct devfreq *devfreq)
 		return ret;
 	}
 
+	downscale_count = 0;
+
 	for (i = 0; adreno_tz_attr_list[i] != NULL; i++)
 		device_create_file(&devfreq->dev, adreno_tz_attr_list[i]);
 
@@ -477,6 +500,7 @@ static int tz_suspend(struct devfreq *devfreq)
 
 	priv->bin.total_time = 0;
 	priv->bin.busy_time = 0;
+	downscale_count = 0;
 	return 0;
 }
 

@@ -44,7 +44,7 @@
 /*****************************************************************************
 * Private constant and macro definitions using #define
 *****************************************************************************/
-#define ESDCHECK_WAIT_TIME              1000	/* ms */
+#define ESDCHECK_WAIT_TIME              5000	/* ms */
 #define LCD_ESD_PATCH                   0
 #define ESDCHECK_INTRCNT_MAX            2
 

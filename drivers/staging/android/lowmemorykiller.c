@@ -578,7 +578,7 @@ static unsigned long lowmem_scan(struct shrinker *s, struct shrink_control *sc)
 		}
 
 		oom_score_adj = p->signal->oom_score_adj;
-		if (oom_score_adj < min_score_adj) {
+		if (oom_score_adj <= 0 || oom_score_adj < min_score_adj) {
 			task_unlock(p);
 			continue;
 		}
