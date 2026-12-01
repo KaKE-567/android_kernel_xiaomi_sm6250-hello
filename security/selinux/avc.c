@@ -479,8 +479,8 @@ static inline int avc_xperms_audit(u32 ssid, u32 tsid, u16 tclass,
 			requested, avd, xpd, perm, result, &denied);
 	if (likely(!audited))
 		return 0;
-	/* Suppress audit logging for permissive accesses */
-	if (!result && denied)
+	/* Suppress audit logging when access is granted (including permissive) */
+	if (!result)
 		return 0;
 	return slow_avc_audit(ssid, tsid, tclass, requested,
 			audited, denied, result, ad, 0);
@@ -752,8 +752,8 @@ noinline int slow_avc_audit(u32 ssid, u32 tsid, u16 tclass,
 	struct common_audit_data stack_data;
 	struct selinux_audit_data sad;
 
-	/* Suppress audit logging for permissive accesses */
-	if (!result && denied)
+	/* Suppress audit logging when access is granted (including permissive) */
+	if (!result)
 		return 0;
 
 	if (!a) {

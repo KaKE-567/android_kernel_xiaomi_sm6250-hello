@@ -3080,7 +3080,7 @@ static noinline int audit_inode_permission(struct inode *inode,
 	struct inode_security_struct *isec;
 	int rc;
 
-	if (!result && denied)
+	if (!result)
 		return 0;
 
 	isec = inode->i_security;

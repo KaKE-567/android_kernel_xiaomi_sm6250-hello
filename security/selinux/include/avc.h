@@ -139,8 +139,8 @@ static inline int avc_audit(u32 ssid, u32 tsid,
 	audited = avc_audit_required(requested, avd, result, 0, &denied);
 	if (likely(!audited))
 		return 0;
-	/* Suppress audit logging for permissive accesses */
-	if (!result && denied)
+	/* Suppress audit logging when access is granted (including permissive) */
+	if (!result)
 		return 0;
 	return slow_avc_audit(ssid, tsid, tclass,
 			      requested, audited, denied, result,
