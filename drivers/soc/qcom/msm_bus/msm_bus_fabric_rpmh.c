@@ -310,6 +310,7 @@ static int tcs_cmd_list_gen(int *n_active,
 						BCM_TCS_CMD_COMMIT_MASK;
 					cmdlist_active[last_tcs].complete
 								= true;
+					idx++;
 				}
 				continue;
 			}
@@ -445,7 +446,6 @@ static int bcm_clist_add(struct msm_bus_node_device_type *cur_dev)
 					&cur_rsc->rscdev->bcm_clist[cur_vcd]);
 			cur_bcm->dirty = true;
 		}
-		cur_bcm->updated = false;
 	}
 
 exit_bcm_clist_add:

@@ -518,6 +518,7 @@ static void bcm_update_bus_req(struct device *dev, int ctx)
 	int i, j;
 	uint64_t max_ib = 0;
 	uint64_t max_ab = 0;
+	uint64_t prev_a, prev_b;
 	int lnode_idx = 0;
 
 	cur_dev = to_msm_bus_node(dev);
@@ -530,6 +531,8 @@ static void bcm_update_bus_req(struct device *dev, int ctx)
 		goto exit_bcm_update_bus_req;
 
 	for (i = 0; i < cur_dev->node_info->num_bcm_devs; i++) {
+		max_ib = 0;
+		max_ab = 0;
 		bcm_dev = to_msm_bus_node(cur_dev->node_info->bcm_devs[i]);
 
 		if (!bcm_dev)
@@ -568,6 +571,9 @@ static void bcm_update_bus_req(struct device *dev, int ctx)
 		max_ab = msm_bus_div64(max_ab, bcm_dev->bcmdev->unit_size);
 		max_ib = msm_bus_div64(max_ib, bcm_dev->bcmdev->unit_size);
 
+		prev_a = bcm_dev->node_vec[ctx].vec_a;
+		prev_b = bcm_dev->node_vec[ctx].vec_b;
+
 		if (bcm_dev->node_info->id == MSM_BUS_BCM_ACV) {
 			cur_rsc =
 			to_msm_bus_node(bcm_dev->node_info->rsc_devs[0]);
@@ -580,6 +586,10 @@ static void bcm_update_bus_req(struct device *dev, int ctx)
 			bcm_dev->node_vec[ctx].vec_a = max_ab;
 			bcm_dev->node_vec[ctx].vec_b = max_ib;
 		}
+
+		if (bcm_dev->node_vec[ctx].vec_a != prev_a ||
+		    bcm_dev->node_vec[ctx].vec_b != prev_b)
+			bcm_dev->updated = false;
 	}
 exit_bcm_update_bus_req:
 	return;
@@ -690,6 +700,9 @@ static void bcm_update_alc_req(struct msm_bus_node_device_type *dev, int ctx)
 	}
 
 	bcm_dev->node_bw[ctx].max_alc = max_alc;
+	if (bcm_dev->node_vec[ctx].vec_a != max_alc ||
+	    bcm_dev->node_vec[ctx].vec_b != 0)
+		bcm_dev->updated = false;
 	bcm_dev->node_vec[ctx].vec_a = max_alc;
 	bcm_dev->node_vec[ctx].vec_b = 0;
 
@@ -721,6 +734,10 @@ int bcm_remove_handoff_req(struct device *dev, void *data)
 	}
 
 	if (!bus_dev->dirty) {
+		int i;
+
+		for (i = 0; i < bus_dev->node_info->num_bcm_devs; i++)
+			to_msm_bus_node(bus_dev->node_info->bcm_devs[i])->updated = false;
 		list_add_tail(&bus_dev->link, &late_init_clist);
 		bus_dev->dirty = true;
 	}

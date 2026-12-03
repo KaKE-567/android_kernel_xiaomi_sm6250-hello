@@ -646,7 +646,7 @@ int rpmh_write_batch(struct rpmh_client *rc, enum rpmh_state state,
 		 * Ensure the 'complete' bit is set for atleast one command in
 		 * each set for active/awake requests.
 		 */
-		for (i = 0, k = 0; i < count; i++, k += n[i]) {
+		for (i = 0, k = 0; i < count; k += n[i], i++) {
 			complete_set = false;
 			for (j = 0; j < n[i]; j++) {
 				if (cmd[k + j].complete) {
@@ -698,7 +698,12 @@ int rpmh_write_batch(struct rpmh_client *rc, enum rpmh_state state,
 		 * Cache sleep/wake data in store.
 		 * But flush passthru first before flushing all other data.
 		 */
-		return cache_passthru(rc, rpm_msg, count);
+		ret = cache_passthru(rc, rpm_msg, count);
+		if (ret) {
+			for (i = 0; i < count; i++)
+				free_msg_to_pool(rpm_msg[i]);
+		}
+		return ret;
 	}
 
 	return 0;

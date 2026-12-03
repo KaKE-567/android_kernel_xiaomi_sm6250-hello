@@ -16,6 +16,7 @@
 #include <linux/atomic.h>
 #include <linux/bitmap.h>
 #include <linux/delay.h>
+#include <linux/hrtimer.h>
 #include <linux/interrupt.h>
 #include <linux/ipc_logging.h>
 #include <linux/jiffies.h>
@@ -136,6 +137,9 @@ struct rsc_drv {
 	int num_assigned;
 	int num_tcs;
 	struct tasklet_struct tasklet;
+	struct hrtimer retry_timer;
+	atomic_t retry_pending;
+	unsigned int retry_idx;
 	struct list_head response_pending;
 	spinlock_t drv_lock;
 	struct tcs_response_pool *resp_pool;
@@ -246,8 +250,10 @@ static inline struct tcs_response *get_response(struct rsc_drv *drv, u32 m,
 	spin_lock_irqsave(&pool->lock, flags);
 	do {
 		pos = find_next_bit(pool->avail, MAX_POOL_SIZE, pos);
-		if (pos == MAX_POOL_SIZE)
+		if (pos == MAX_POOL_SIZE) {
+			resp = NULL;
 			break;
+		}
 
 		resp = &pool->resp[pos];
 		if (resp->m == m && !resp->in_use) {
@@ -546,6 +552,36 @@ static void respond_tx_done(struct tcs_response *resp)
 	mbox_notify_tx_done(chan, msg, m, err);
 }
 
+static enum hrtimer_restart tcs_retry_timer_fn(struct hrtimer *timer)
+{
+	struct rsc_drv *drv = container_of(timer, struct rsc_drv, retry_timer);
+
+	if (atomic_read(&drv->retry_pending))
+		tasklet_hi_schedule(&drv->tasklet);
+
+	return HRTIMER_NORESTART;
+}
+
+static void tcs_kick_pending(struct rsc_drv *drv)
+{
+	int i, start, num_chans;
+
+	if (!atomic_xchg(&drv->retry_pending, 0))
+		return;
+
+	num_chans = drv->mbox.num_chans;
+	if (num_chans <= 0)
+		return;
+
+	start = drv->retry_idx % num_chans;
+	for (i = 0; i < num_chans; i++) {
+		int idx = (start + i) % num_chans;
+
+		mbox_chan_kick(&drv->mbox.chans[idx]);
+	}
+	drv->retry_idx = (start + 1) % num_chans;
+}
+
 /**
  * tcs_notify_tx_done: TX Done for requests that do not trigger TCS
  */
@@ -567,6 +603,8 @@ static void tcs_notify_tx_done(unsigned long data)
 		spin_unlock_irqrestore(&drv->drv_lock, flags);
 		respond_tx_done(resp);
 	} while (1);
+
+	tcs_kick_pending(drv);
 }
 
 static void __tcs_buffer_write(struct rsc_drv *drv, int d, int m, int n,
@@ -1013,10 +1051,12 @@ tx_fail:
 		ret = 0;
 	}
 
-	/* If we were just busy waiting for TCS, dump the state and return */
+	/* If TCSes are busy, mark retry_pending and arm hrtimer fallback */
 	if (ret == -EBUSY) {
-		dev_err_ratelimited(chan->cl->dev,
-				"TCS Busy, retrying RPMH message send\n");
+		if (atomic_xchg(&drv->retry_pending, 1) == 0)
+			hrtimer_start(&drv->retry_timer,
+				      ns_to_ktime(250 * NSEC_PER_USEC),
+				      HRTIMER_MODE_REL);
 		ret = -EAGAIN;
 	}
 
@@ -1275,6 +1315,9 @@ static int rsc_drv_probe(struct platform_device *pdev)
 	drv->pdev = pdev;
 	INIT_LIST_HEAD(&drv->response_pending);
 	spin_lock_init(&drv->drv_lock);
+	atomic_set(&drv->retry_pending, 0);
+	hrtimer_init(&drv->retry_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	drv->retry_timer.function = tcs_retry_timer_fn;
 	tasklet_init(&drv->tasklet, tcs_notify_tx_done, (unsigned long)drv);
 
 	drv->name = of_get_property(pdev->dev.of_node, "label", NULL);

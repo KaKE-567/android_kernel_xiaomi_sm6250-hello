@@ -91,21 +91,44 @@ exit:
 static void msg_submit(struct mbox_chan *chan)
 {
 	int err = 0;
+	int retries = 0;
 
 	/*
-	 * If the controller returns -EAGAIN, then it means, our spinlock
-	 * here is preventing the controller from receiving its interrupt,
-	 * that would help clear the controller channels that are currently
-	 * blocked waiting on the interrupt response.
-	 * Retry again.
+	 * If the controller returns -EAGAIN, retry briefly only when safe
+	 * (IRQs enabled, non-atomic, non-softirq). Otherwise break out and
+	 * leave the request queued in chan->msg_data[] for deferred re-kick.
 	 */
 	do {
 		err = __msg_submit(chan);
-	} while (err == -EAGAIN);
+		if (err != -EAGAIN)
+			break;
+		if (irqs_disabled() || in_atomic() || in_softirq() ||
+		    ++retries >= 64)
+			break;
+		cpu_relax();
+	} while (1);
 
 	if (!err && (chan->txdone_method & TXDONE_BY_POLL))
 		/* kick start the timer immediately to avoid delays */
 		hrtimer_start(&chan->mbox->poll_hrt, 0, HRTIMER_MODE_REL);
+}
+
+bool mbox_chan_kick(struct mbox_chan *chan)
+{
+	unsigned long flags;
+	bool has_pending;
+
+	if (!chan || !chan->cl)
+		return false;
+
+	spin_lock_irqsave(&chan->lock, flags);
+	has_pending = (chan->msg_count > 0 && !chan->active_req);
+	spin_unlock_irqrestore(&chan->lock, flags);
+
+	if (has_pending)
+		msg_submit(chan);
+
+	return has_pending;
 }
 
 static void tx_tick(struct mbox_chan *chan, int r)

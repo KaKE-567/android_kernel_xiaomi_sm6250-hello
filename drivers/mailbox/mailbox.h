@@ -11,4 +11,7 @@
 #define TXDONE_BY_POLL	BIT(1) /* controller can read status of last TX */
 #define TXDONE_BY_ACK	BIT(2) /* S/W ACK recevied by Client ticks the TX */
 
+struct mbox_chan;
+bool mbox_chan_kick(struct mbox_chan *chan);
+
 #endif /* __MAILBOX_H */
