@@ -977,7 +977,7 @@ static int rpmh_regulator_vrm_set_voltage(struct regulator_dev *rdev,
 	     = rpmh_regulator_set_reg(vreg, RPMH_REGULATOR_REG_VRM_VOLTAGE, mv);
 	rpmh_regulator_check_param_max(vreg->aggr_vreg,
 				RPMH_REGULATOR_REG_VRM_VOLTAGE,
-				DIV_ROUND_UP(max_uv, 1000));
+				DIV_ROUND_UP((unsigned int)max_uv, 1000));
 
 	rc = rpmh_regulator_send_aggregate_requests(vreg);
 	if (rc) {

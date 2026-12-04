@@ -326,7 +326,6 @@ static int tcs_cmd_list_gen(int *n_active,
 				cur_bcm->node_vec[ACTIVE_CTX].vec_b, commit);
 			last_tcs = k;
 			k++;
-			cur_bcm->updated = true;
 		}
 	}
 
@@ -560,6 +559,7 @@ int msm_bus_commit_data(struct list_head *clist)
 	int cnt_wake = 0;
 	int cnt_sleep = 0;
 	int i = 0;
+	bool commit_ok = true;
 
 	if (!clist)
 		return ret;
@@ -631,29 +631,55 @@ int msm_bus_commit_data(struct list_head *clist)
 		 * the display RSC is in solver mode and the bus driver
 		 * does not know the current state of the display RSC.
 		 */
-		if (ret && ret != -EBUSY)
-			MSM_BUS_ERR("%s: error sending active/awake sets: %d\n",
+		if (ret) {
+			commit_ok = false;
+			if (ret != -EBUSY)
+				MSM_BUS_ERR("%s: error sending active/awake sets: %d\n",
 						__func__, ret);
+		}
 	} else {
 		ret = rpmh_write_batch(cur_mbox, cur_rsc->rscdev->req_state,
 						cmdlist_active, n_active);
-		if (ret)
+		if (ret) {
+			commit_ok = false;
 			MSM_BUS_ERR("%s: error sending active/awake sets: %d\n",
 						__func__, ret);
+		}
 	}
 	if (cnt_wake) {
 		ret = rpmh_write_batch(cur_mbox, RPMH_WAKE_ONLY_STATE,
 							cmdlist_wake, n_wake);
-		if (ret)
+		if (ret) {
+			commit_ok = false;
 			MSM_BUS_ERR("%s: error sending wake sets: %d\n",
 							__func__, ret);
+		}
 	}
 	if (cnt_sleep) {
 		ret = rpmh_write_batch(cur_mbox, RPMH_SLEEP_STATE,
 							cmdlist_sleep, n_sleep);
-		if (ret)
+		if (ret) {
+			commit_ok = false;
 			MSM_BUS_ERR("%s: error sending sleep sets: %d\n",
 							__func__, ret);
+		}
+	}
+
+	if (commit_ok) {
+		for (i = 0; i < VCD_MAX_CNT; i++) {
+			if (list_empty(&cur_bcm_clist[i]))
+				continue;
+			list_for_each_entry(cur_bcm, &cur_bcm_clist[i], link) {
+				if (cur_bcm->updated ||
+					(cur_bcm->node_vec[DUAL_CTX].vec_a == 0 &&
+					cur_bcm->node_vec[ACTIVE_CTX].vec_a == 0 &&
+					cur_bcm->node_vec[DUAL_CTX].vec_b == 0 &&
+					cur_bcm->node_vec[ACTIVE_CTX].vec_b == 0 &&
+					init_time == true))
+					continue;
+				cur_bcm->updated = true;
+			}
+		}
 	}
 
 	list_for_each_entry_safe(node, node_tmp, clist, link) {
