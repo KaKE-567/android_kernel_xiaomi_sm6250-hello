@@ -503,6 +503,8 @@ static inline bool d_is_fallthru(const struct dentry *dentry)
 
 
 extern int sysctl_vfs_cache_pressure;
+int vfs_cache_pressure_sysctl_handler(struct ctl_table *table, int write,
+	void __user *buffer, size_t *length, loff_t *ppos);
 
 static inline unsigned long vfs_pressure_ratio(unsigned long val)
 {

@@ -517,6 +517,18 @@ static unsigned long lowmem_scan(struct shrinker *s, struct shrink_control *sc)
 
 	ret = adjust_minadj(&min_score_adj);
 
+	/*
+	 * Large streaming file caches can keep other_file above minfree while
+	 * other_free collapses and stalls threads in direct reclaim. Trim
+	 * cached/previous apps before allocstall.
+	 */
+	if (other_free < mult_frac(8192, scale_percent, 100) &&
+	    min_score_adj > 700)
+		min_score_adj = 700;
+	else if (other_free < mult_frac(16384, scale_percent, 100) &&
+		 min_score_adj > 900)
+		min_score_adj = 900;
+
 	lowmem_print(3, "%s %lu, %x, ofree %d %d, ma %hd\n",
 		     __func__, sc->nr_to_scan, sc->gfp_mask, other_free,
 		     other_file, min_score_adj);

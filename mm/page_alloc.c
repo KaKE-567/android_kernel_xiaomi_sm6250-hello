@@ -267,7 +267,7 @@ compound_page_dtor * const compound_page_dtors[] = {
  */
 int min_free_kbytes = 32768;
 int user_min_free_kbytes = 32768;
-int watermark_scale_factor = 50;
+int watermark_scale_factor = 80;
 
 /*
  * Extra memory for the system to try freeing. Used to temporarily
@@ -7204,8 +7204,8 @@ int watermark_scale_factor_sysctl_handler(struct ctl_table *table, int write,
 		return rc;
 
 	if (write) {
-		if (watermark_scale_factor < 50)
-			watermark_scale_factor = 50;
+		if (watermark_scale_factor < 80)
+			watermark_scale_factor = 80;
 		setup_per_zone_wmarks();
 	}
 
