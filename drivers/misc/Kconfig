@@ -603,7 +603,7 @@ source "drivers/misc/echo/Kconfig"
 source "drivers/misc/cxl/Kconfig"
 config DYNAMIC_FSYNC
 	bool "Dynamic Fsync"
-	default y
+	default n
 	help
 	  Dynamic Fsync disables synchronous filesystem sync (fsync) calls while
 	  the display screen is active/unblanked to boost storage I/O throughput

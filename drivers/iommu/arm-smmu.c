@@ -2830,7 +2830,8 @@ static void arm_smmu_prealloc_memory(struct arm_smmu_domain *smmu_domain,
 	struct page *page;
 
 	if ((smmu_domain->attributes & (1 << DOMAIN_ATTR_ATOMIC)) ||
-			arm_smmu_has_secure_vmid(smmu_domain))
+			arm_smmu_has_secure_vmid(smmu_domain) ||
+			in_atomic() || irqs_disabled())
 		return;
 
 	/* number of 2nd level pagetable entries */
@@ -2856,7 +2857,8 @@ static void arm_smmu_prealloc_memory_sg(struct arm_smmu_domain *smmu_domain,
 	struct scatterlist *sg;
 
 	if ((smmu_domain->attributes & (1 << DOMAIN_ATTR_ATOMIC)) ||
-			arm_smmu_has_secure_vmid(smmu_domain))
+			arm_smmu_has_secure_vmid(smmu_domain) ||
+			in_atomic() || irqs_disabled())
 		return;
 
 	for_each_sg(sgl, sg, nents, i)
