@@ -42,8 +42,8 @@ static DEFINE_SPINLOCK(suspend_lock);
  * CEILING is 7msec (70% load within 10ms sampling interval) to trigger
  * frequency burst during weapon fire and door opening without thermal runaway.
  */
-#define CEILING			7000
-#define DOWNSCALE_HYSTERESIS	4
+#define CEILING			5000
+#define DOWNSCALE_HYSTERESIS	6
 #define TZ_RESET_ID		0x3
 #define TZ_UPDATE_ID		0x4
 #define TZ_INIT_ID		0x6
@@ -424,7 +424,7 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 		level = max(level, 0);
 	}
 	max_level = (context_count > 0) ?
-		max_t(int, 0, devfreq->profile->max_state - 2) :
+		max_t(int, 0, devfreq->profile->max_state - 3) :
 		(devfreq->profile->max_state - 1);
 	level = min(level, max_level);
 

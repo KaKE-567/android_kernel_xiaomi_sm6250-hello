@@ -2490,8 +2490,8 @@ DEFINE_RWLOCK(related_thread_group_lock);
  * Task groups whose aggregate demand on a cpu is more than
  * sched_group_upmigrate need to be up-migrated if possible.
  */
-unsigned int __read_mostly sched_group_upmigrate = 14000000;
-unsigned int __read_mostly sysctl_sched_group_upmigrate_pct = 70;
+unsigned int __read_mostly sched_group_upmigrate = 13000000;
+unsigned int __read_mostly sysctl_sched_group_upmigrate_pct = 65;
 
 /*
  * Task groups, once up-migrated, will need to drop their aggregate
@@ -3304,9 +3304,12 @@ int walt_proc_update_handler(struct ctl_table *table, int write,
 		return ret;
 	}
 
-	if (data == &sysctl_sched_group_upmigrate_pct)
+	if (data == &sysctl_sched_group_upmigrate_pct) {
+		if (sysctl_sched_group_upmigrate_pct > 75)
+			sysctl_sched_group_upmigrate_pct = 75;
 		sched_group_upmigrate =
 			pct_to_real(sysctl_sched_group_upmigrate_pct);
+	}
 	else if (data == &sysctl_sched_group_downmigrate_pct)
 		sched_group_downmigrate =
 			pct_to_real(sysctl_sched_group_downmigrate_pct);

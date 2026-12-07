@@ -94,7 +94,7 @@ static DEFINE_PER_CPU(struct hrtimer, biastimer);
 static void cluster_unprepare(struct lpm_cluster *cluster,
 		const struct cpumask *cpu, int child_idx, bool from_idle,
 		int64_t time, bool success);
-static void cluster_prepare(struct lpm_cluster *cluster,
+static int cluster_prepare(struct lpm_cluster *cluster,
 		const struct cpumask *cpu, int child_idx, bool from_idle,
 		int64_t time);
 
@@ -1075,18 +1075,18 @@ static int cluster_configure(struct lpm_cluster *cluster, int idx,
 	return 0;
 }
 
-static void cluster_prepare(struct lpm_cluster *cluster,
+static int cluster_prepare(struct lpm_cluster *cluster,
 		const struct cpumask *cpu, int child_idx, bool from_idle,
 		int64_t start_time)
 {
-	int i;
+	int i, ret = 0;
 	int predicted = 0;
 
 	if (!cluster)
-		return;
+		return 0;
 
 	if (cluster->min_child_level > child_idx)
-		return;
+		return 0;
 
 	spin_lock(&cluster->sync_lock);
 	cpumask_or(&cluster->num_children_in_sync, cpu,
@@ -1108,8 +1108,10 @@ static void cluster_prepare(struct lpm_cluster *cluster,
 	 */
 
 	if (!cpumask_equal(&cluster->num_children_in_sync,
-				&cluster->child_cpus))
+				&cluster->child_cpus)) {
+		ret = -EAGAIN;
 		goto failed;
+	}
 
 	i = cluster_select(cluster, from_idle, &predicted);
 
@@ -1126,14 +1128,18 @@ static void cluster_prepare(struct lpm_cluster *cluster,
 					pwr_params->max_residency +
 					cluster->tmr_add);
 
+			ret = -EBUSY;
 			goto failed;
 		}
 	}
 
-	if (i < 0)
+	if (i < 0) {
+		ret = -EBUSY;
 		goto failed;
+	}
 
-	if (cluster_configure(cluster, i, from_idle, predicted))
+	ret = cluster_configure(cluster, i, from_idle, predicted);
+	if (ret)
 		goto failed;
 
 	cluster->stats->sleep_time = start_time;
@@ -1141,10 +1147,11 @@ static void cluster_prepare(struct lpm_cluster *cluster,
 			from_idle, start_time);
 
 	spin_unlock(&cluster->sync_lock);
-	return;
+	return 0;
 failed:
 	spin_unlock(&cluster->sync_lock);
 	cluster->stats->sleep_time = 0;
+	return ret;
 }
 
 static void cluster_unprepare(struct lpm_cluster *cluster,
@@ -1652,7 +1659,11 @@ static int lpm_suspend_enter(suspend_state_t state)
 		return 0;
 	}
 	cpu_prepare(lpm_cpu, idx, false);
-	cluster_prepare(cluster, cpumask, idx, false, 0);
+	if (cluster_prepare(cluster, cpumask, idx, false, 0)) {
+		cluster_unprepare(cluster, cpumask, idx, false, 0, false);
+		cpu_unprepare(lpm_cpu, idx, false);
+		return -EBUSY;
+	}
 
 	success = psci_enter_sleep(lpm_cpu, idx, false);
 

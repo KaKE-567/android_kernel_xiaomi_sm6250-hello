@@ -158,6 +158,21 @@ struct scan_control {
  * From 0 .. 100.  Higher means more swappy.
  */
 int vm_swappiness = 60;
+
+int swappiness_sysctl_handler(struct ctl_table *table, int write,
+	void __user *buffer, size_t *length, loff_t *ppos)
+{
+	int rc;
+
+	rc = proc_dointvec_minmax(table, write, buffer, length, ppos);
+	if (rc)
+		return rc;
+
+	if (write && vm_swappiness > 60)
+		vm_swappiness = 60;
+
+	return 0;
+}
 /*
  * The total number of pages which are beyond the high watermark within all
  * zones.

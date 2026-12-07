@@ -679,6 +679,9 @@ static bool rsc_drv_is_idle(struct mbox_controller *mbox)
 	struct rsc_drv *drv = container_of(mbox, struct rsc_drv, mbox);
 	struct tcs_mbox *tcs = get_tcs_of_type(drv, ACTIVE_TCS);
 
+	if (atomic_read(&drv->retry_pending))
+		return false;
+
 	/* Check for WAKE TCS if there are no ACTIVE TCS */
 	if (IS_ERR(tcs))
 		tcs = get_tcs_of_type(drv, WAKE_TCS);
