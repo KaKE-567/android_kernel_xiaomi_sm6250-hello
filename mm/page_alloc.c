@@ -265,9 +265,9 @@ compound_page_dtor * const compound_page_dtors[] = {
  * allocations below this point, only high priority ones. Automatically
  * tuned according to the amount of memory in the system.
  */
-int min_free_kbytes = 32768;
-int user_min_free_kbytes = 32768;
-int watermark_scale_factor = 80;
+int min_free_kbytes = 24576;
+int user_min_free_kbytes = 24576;
+int watermark_scale_factor = 30;
 
 /*
  * Extra memory for the system to try freeing. Used to temporarily
@@ -7203,11 +7203,8 @@ int watermark_scale_factor_sysctl_handler(struct ctl_table *table, int write,
 	if (rc)
 		return rc;
 
-	if (write) {
-		if (watermark_scale_factor < 80)
-			watermark_scale_factor = 80;
+	if (write)
 		setup_per_zone_wmarks();
-	}
 
 	return 0;
 }

@@ -192,8 +192,10 @@ static int lmk_vmpressure_notifier(struct notifier_block *nb,
 			total_swapcache_pages();
 		other_free = global_zone_page_state(NR_FREE_PAGES);
 
-		atomic_set(&shift_adj, 1);
-		trace_almk_vmpressure(pressure, other_free, other_file);
+		if (!vmpressure_file_min || other_file < vmpressure_file_min) {
+			atomic_set(&shift_adj, 1);
+			trace_almk_vmpressure(pressure, other_free, other_file);
+		}
 	} else if (pressure >= 90) {
 		if (lowmem_adj_size < array_size)
 			array_size = lowmem_adj_size;
@@ -516,18 +518,6 @@ static unsigned long lowmem_scan(struct shrinker *s, struct shrink_control *sc)
 	}
 
 	ret = adjust_minadj(&min_score_adj);
-
-	/*
-	 * Large streaming file caches can keep other_file above minfree while
-	 * other_free collapses and stalls threads in direct reclaim. Trim
-	 * cached/previous apps before allocstall.
-	 */
-	if (other_free < mult_frac(8192, scale_percent, 100) &&
-	    min_score_adj > 700)
-		min_score_adj = 700;
-	else if (other_free < mult_frac(16384, scale_percent, 100) &&
-		 min_score_adj > 900)
-		min_score_adj = 900;
 
 	lowmem_print(3, "%s %lu, %x, ofree %d %d, ma %hd\n",
 		     __func__, sc->nr_to_scan, sc->gfp_mask, other_free,
