@@ -165,15 +165,29 @@ static int adjust_minadj(short *min_score_adj)
 
 	if (atomic_read(&shift_adj) &&
 	    (*min_score_adj > adj_max_shift)) {
-		if (*min_score_adj == OOM_SCORE_ADJ_MAX + 1)
-			ret = VMPRESSURE_ADJUST_ENCROACH;
-		else
+		if (*min_score_adj == OOM_SCORE_ADJ_MAX + 1) {
+			short encroach_adj = max_t(short, adj_max_shift, 900);
+
+			if (*min_score_adj > encroach_adj) {
+				ret = VMPRESSURE_ADJUST_ENCROACH;
+				*min_score_adj = encroach_adj;
+			}
+		} else {
 			ret = VMPRESSURE_ADJUST_NORMAL;
-		*min_score_adj = adj_max_shift;
+			*min_score_adj = adj_max_shift;
+		}
 	}
 	atomic_set(&shift_adj, 0);
 
 	return ret;
+}
+
+static void lmk_read_mem_state(int *other_free, int *other_file)
+{
+	*other_file = global_node_page_state(NR_FILE_PAGES) -
+		global_node_page_state(NR_SHMEM) -
+		total_swapcache_pages();
+	*other_free = global_zone_page_state(NR_FREE_PAGES);
 }
 
 static int lmk_vmpressure_notifier(struct notifier_block *nb,
@@ -187,11 +201,7 @@ static int lmk_vmpressure_notifier(struct notifier_block *nb,
 		return 0;
 
 	if (pressure >= 95) {
-		other_file = global_node_page_state(NR_FILE_PAGES) -
-			global_node_page_state(NR_SHMEM) -
-			total_swapcache_pages();
-		other_free = global_zone_page_state(NR_FREE_PAGES);
-
+		lmk_read_mem_state(&other_free, &other_file);
 		if (!vmpressure_file_min || other_file < vmpressure_file_min) {
 			atomic_set(&shift_adj, 1);
 			trace_almk_vmpressure(pressure, other_free, other_file);
@@ -202,23 +212,14 @@ static int lmk_vmpressure_notifier(struct notifier_block *nb,
 		if (lowmem_minfree_size < array_size)
 			array_size = lowmem_minfree_size;
 
-		other_file = global_node_page_state(NR_FILE_PAGES) -
-			global_node_page_state(NR_SHMEM) -
-			total_swapcache_pages();
-
-		other_free = global_zone_page_state(NR_FREE_PAGES);
-
+		lmk_read_mem_state(&other_free, &other_file);
 		if (other_free < lowmem_minfree[array_size - 1] &&
 		    other_file < vmpressure_file_min) {
 			atomic_set(&shift_adj, 1);
 			trace_almk_vmpressure(pressure, other_free, other_file);
 		}
 	} else if (atomic_read(&shift_adj)) {
-		other_file = global_node_page_state(NR_FILE_PAGES) -
-			global_node_page_state(NR_SHMEM) -
-			total_swapcache_pages();
-
-		other_free = global_zone_page_state(NR_FREE_PAGES);
+		lmk_read_mem_state(&other_free, &other_file);
 		/*
 		 * shift_adj would have been set by a previous invocation
 		 * of notifier, which is not followed by a lowmem_shrink yet.
