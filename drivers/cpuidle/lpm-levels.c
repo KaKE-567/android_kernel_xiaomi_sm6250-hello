@@ -982,11 +982,12 @@ static int cluster_select(struct lpm_cluster *cluster, bool from_idle,
 		if (suspend_in_progress && from_idle && level->notify_rpm)
 			continue;
 
-		if (level->notify_rpm) {
-			if (!(sys_pm_ops && sys_pm_ops->sleep_allowed))
-				continue;
-			if (!sys_pm_ops->sleep_allowed())
-				continue;
+		if (level->notify_rpm &&
+		    !(sys_pm_ops && sys_pm_ops->sleep_allowed &&
+		      sys_pm_ops->sleep_allowed())) {
+			if (!from_idle)
+				return -EBUSY;
+			continue;
 		}
 
 		best_level = i;

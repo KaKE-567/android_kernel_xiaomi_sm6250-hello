@@ -4427,9 +4427,6 @@ static int process_suspend(struct qpnp_qg *chip)
 	if (!chip->profile_loaded)
 		return 0;
 
-	cancel_delayed_work_sync(&chip->ttf->ttf_work);
-	cancel_delayed_work_sync(&chip->qg_sleep_exit_work);
-
 	chip->suspend_data = false;
 
 	/* read STATUS2 register to clear its last state */
@@ -4594,6 +4591,12 @@ static int qpnp_qg_suspend_noirq(struct device *dev)
 {
 	int rc;
 	struct qpnp_qg *chip = dev_get_drvdata(dev);
+
+	if (chip->profile_loaded) {
+		if (chip->ttf)
+			cancel_delayed_work_sync(&chip->ttf->ttf_work);
+		cancel_delayed_work_sync(&chip->qg_sleep_exit_work);
+	}
 
 	mutex_lock(&chip->data_lock);
 

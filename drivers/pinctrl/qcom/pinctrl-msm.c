@@ -672,14 +672,14 @@ static void msm_gpio_update_dual_edge_pos(struct msm_pinctrl *pctrl,
 
 	base = reassign_pctrl_reg(pctrl->soc, d->hwirq);
 	do {
-		val = readl_relaxed(base + g->io_reg) & BIT(g->in_bit);
+		val = readl(base + g->io_reg) & BIT(g->in_bit);
 
-		pol = readl_relaxed(base + g->intr_cfg_reg);
+		pol = readl(base + g->intr_cfg_reg);
 		pol ^= BIT(g->intr_polarity_bit);
-		writel_relaxed(pol, base + g->intr_cfg_reg);
+		writel(pol, base + g->intr_cfg_reg);
 
-		val2 = readl_relaxed(base + g->io_reg) & BIT(g->in_bit);
-		intstat = readl_relaxed(base + g->intr_status_reg);
+		val2 = readl(base + g->io_reg) & BIT(g->in_bit);
+		intstat = readl(base + g->intr_status_reg);
 		if (intstat || (val == val2))
 			return;
 	} while (loop_limit-- > 0);
@@ -701,9 +701,9 @@ static void msm_gpio_irq_mask(struct irq_data *d)
 
 	raw_spin_lock_irqsave(&pctrl->lock, flags);
 
-	val = readl_relaxed(base + g->intr_cfg_reg);
+	val = readl(base + g->intr_cfg_reg);
 	val &= ~BIT(g->intr_enable_bit);
-	writel_relaxed(val, base + g->intr_cfg_reg);
+	writel(val, base + g->intr_cfg_reg);
 
 	clear_bit(d->hwirq, pctrl->enabled_irqs);
 
@@ -730,13 +730,13 @@ static void msm_gpio_irq_enable(struct irq_data *d)
 	 * any erraneous interrupts that would have got latched
 	 * when the intterupt is not in use.
 	 */
-	val = readl_relaxed(base + g->intr_status_reg);
+	val = readl(base + g->intr_status_reg);
 	val &= ~BIT(g->intr_status_bit);
-	writel_relaxed(val, base + g->intr_status_reg);
+	writel(val, base + g->intr_status_reg);
 
-	val = readl_relaxed(base + g->intr_cfg_reg);
+	val = readl(base + g->intr_cfg_reg);
 	val |= BIT(g->intr_enable_bit);
-	writel_relaxed(val, base + g->intr_cfg_reg);
+	writel(val, base + g->intr_cfg_reg);
 
 	set_bit(d->hwirq, pctrl->enabled_irqs);
 
@@ -760,9 +760,9 @@ static void msm_gpio_irq_unmask(struct irq_data *d)
 
 	raw_spin_lock_irqsave(&pctrl->lock, flags);
 
-	val = readl_relaxed(base + g->intr_cfg_reg);
+	val = readl(base + g->intr_cfg_reg);
 	val |= BIT(g->intr_enable_bit);
-	writel_relaxed(val, base + g->intr_cfg_reg);
+	writel(val, base + g->intr_cfg_reg);
 
 	set_bit(d->hwirq, pctrl->enabled_irqs);
 
@@ -786,12 +786,12 @@ static void msm_gpio_irq_ack(struct irq_data *d)
 
 	raw_spin_lock_irqsave(&pctrl->lock, flags);
 
-	val = readl_relaxed(base + g->intr_status_reg);
+	val = readl(base + g->intr_status_reg);
 	if (g->intr_ack_high)
 		val |= BIT(g->intr_status_bit);
 	else
 		val &= ~BIT(g->intr_status_bit);
-	writel_relaxed(val, base + g->intr_status_reg);
+	writel(val, base + g->intr_status_reg);
 
 	if (test_bit(d->hwirq, pctrl->dual_edge_irqs))
 		msm_gpio_update_dual_edge_pos(pctrl, g, d);
@@ -822,17 +822,17 @@ static int msm_gpio_irq_set_type(struct irq_data *d, unsigned int type)
 		clear_bit(d->hwirq, pctrl->dual_edge_irqs);
 
 	/* Route interrupts to application cpu */
-	val = readl_relaxed(base + g->intr_target_reg);
+	val = readl(base + g->intr_target_reg);
 	val &= ~(7 << g->intr_target_bit);
 	val |= g->intr_target_kpss_val << g->intr_target_bit;
-	writel_relaxed(val, base + g->intr_target_reg);
+	writel(val, base + g->intr_target_reg);
 
 	/* Update configuration for gpio.
 	 * RAW_STATUS_EN is left on for all gpio irqs. Due to the
 	 * internal circuitry of TLMM, toggling the RAW_STATUS
 	 * could cause the INTR_STATUS to be set for EDGE interrupts.
 	 */
-	val = readl_relaxed(base + g->intr_cfg_reg);
+	val = readl(base + g->intr_cfg_reg);
 	val |= BIT(g->intr_raw_status_bit);
 	if (g->intr_detection_width == 2) {
 		val &= ~(3 << g->intr_detection_bit);
@@ -880,7 +880,7 @@ static int msm_gpio_irq_set_type(struct irq_data *d, unsigned int type)
 	} else {
 		BUG();
 	}
-	writel_relaxed(val, base + g->intr_cfg_reg);
+	writel(val, base + g->intr_cfg_reg);
 
 	if (test_bit(d->hwirq, pctrl->dual_edge_irqs))
 		msm_gpio_update_dual_edge_pos(pctrl, g, d);
