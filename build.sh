@@ -5,6 +5,14 @@ set -e
 KERNEL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR="${KERNEL_DIR}/out"
 DEFCONFIG="${1:-curtana_defconfig}"
+AK3_DIR="${AK3_DIR:-/workspaces/AnyKernel3}"
+TG_ENV_FILE="${TG_ENV_FILE:-${HOME}/.kernel_tg.env}"
+
+# Load optional Telegram credentials without storing secrets in git
+if [ -f "${TG_ENV_FILE}" ]; then
+    # shellcheck disable=SC1090
+    source "${TG_ENV_FILE}"
+fi
 
 # Toolchain paths
 TC_ROOT="/workspaces/toolchains"
@@ -46,12 +54,109 @@ MAKE_ARGS=(
     KALLSYMS_EXTRA_PASS=1
 )
 
+CLANG_INFO="$("${CLANG_DIR}/bin/clang" --version | head -n 1)"
+LD_INFO="$("${GCC_DIR}/bin/aarch64-linux-android-ld" --version | head -n 1)"
+
+package_and_send_tg() {
+    local image_path="$1"
+    local build_secs="$2"
+    local tz="${BUILD_TZ:-Asia/Kolkata}"
+    local zip_date human_date zip_name zip_path stage_dir
+    local image_list zip_bytes zip_md5 clang_short ld_short commit_msg caption
+
+    if [ ! -d "${AK3_DIR}" ]; then
+        echo "[!] Skipping AnyKernel3 zip: ${AK3_DIR} not found."
+        return 0
+    fi
+    if ! command -v zip >/dev/null 2>&1; then
+        echo "[!] Skipping AnyKernel3 zip: zip command not found."
+        return 0
+    fi
+
+    zip_date="$(TZ="${tz}" date +"%d%m%Y")"
+    human_date="$(TZ="${tz}" date +"%A, %d %B %Y")"
+    zip_name="Hello+-curtana-kernelsu-${zip_date}.zip"
+    zip_path="${OUT_DIR}/${zip_name}"
+
+    stage_dir="$(mktemp -d)"
+    cp -a "${AK3_DIR}/." "${stage_dir}/"
+    rm -f "${stage_dir}"/*.zip "${stage_dir}"/Image*
+    cp -f "${image_path}" "${stage_dir}/"
+    image_list="$(basename "${image_path}")"
+
+    if [ -f "${OUT_DIR}/arch/arm64/boot/dtbo.img" ]; then
+        cp -f "${OUT_DIR}/arch/arm64/boot/dtbo.img" "${stage_dir}/dtbo.img"
+    fi
+    if [ -f "${stage_dir}/dtbo.img" ]; then
+        image_list="${image_list}, dtbo.img"
+    fi
+
+    rm -f "${zip_path}"
+    (cd "${stage_dir}" && zip -rq9 "${zip_path}" * -x "*.zip")
+    rm -rf "${stage_dir}"
+
+    zip_bytes="$(wc -c < "${zip_path}")"
+    zip_md5="$(md5sum "${zip_path}" | cut -d" " -f1)"
+    echo "    Zip:   ${zip_path} (${zip_md5})"
+
+    if [ -z "${TG_BOT_TOKEN:-}" ] || [ -z "${TG_CHAT_ID:-}" ]; then
+        echo "[!] Telegram not configured (set TG_BOT_TOKEN/TG_CHAT_ID or ${TG_ENV_FILE}); skipping upload."
+        return 0
+    fi
+
+    commit_msg="$(git -C "${KERNEL_DIR}" log -1 --pretty=format:"%s%n%n%b" 2>/dev/null || true)"
+
+    caption="$(python3 - "${CLANG_INFO}" "${LD_INFO}" "${build_secs}" "${zip_bytes}" "${human_date}" "${image_list}" "${zip_md5}" "${commit_msg}" << "PY"
+import html
+import re
+import sys
+
+clang_raw, ld_raw, secs_s, size_s, date_s, imgs, md5_s, commit = sys.argv[1:9]
+m_clang = re.search(r"clang version ([0-9.]+)", clang_raw)
+clang_v = f"Android Clang {m_clang.group(1)}" if m_clang else clang_raw.strip()
+m_ld = re.search(r"([0-9]+\.[0-9]+(?:\.[0-9]+)?)", ld_raw)
+ld_v = f"GNU ld {m_ld.group(1)}" if m_ld else ld_raw.strip()
+
+secs = int(secs_s)
+build_time = f"{secs // 60}m {secs % 60}s"
+size_mib = f"{int(size_s) / 1048576:.1f} MiB"
+
+header = (
+    "\u2705 <b>Kernel Compiled Successfully</b>\n\n"
+    f"\U0001f529 <b>ToolChain:</b> {html.escape(clang_v)}\n"
+    f"\U0001f9f6 <b>Linker:</b> {html.escape(ld_v)}\n"
+    f"\u23f3 <b>Build Time:</b> {build_time}\n"
+    f"\u303d\ufe0f <b>Zip Size:</b> {size_mib}\n"
+    f"\U0001f4c5 <b>Date:</b> {html.escape(date_s)}\n"
+    f"\U0001f4e6 <b>Image:</b> {html.escape(imgs)}\n\n"
+    f"\U0001f511 <b>MD5 hash</b>\n<pre>{html.escape(md5_s)}</pre>\n\n"
+    "\U0001f4dd <b>Latest commit</b>\n<pre>"
+)
+footer = "</pre>"
+max_commit = max(0, 1024 - len(header) - len(footer) - 16)
+escaped_commit = html.escape(commit.strip())
+if len(escaped_commit) > max_commit:
+    escaped_commit = escaped_commit[:max_commit].rsplit("\n", 1)[0].rstrip() + "..."
+print(header + escaped_commit + footer, end="")
+PY
+)"
+
+    echo "[*] Uploading $(basename "${zip_path}") to Telegram..."
+    local tg_resp
+    tg_resp="$(curl -fsS -F "chat_id=${TG_CHAT_ID}" \
+        -F "document=@${zip_path}" \
+        -F "caption=${caption}" \
+        -F "parse_mode=HTML" \
+        "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument")"
+    echo "[+] Telegram response: ${tg_resp}"
+}
+
 BUILD_START=$(date +"%s")
 
 echo "================================================"
 echo " Starting Kernel Build"
 echo " Defconfig: ${DEFCONFIG}"
-echo " Clang:     $(${CLANG_DIR}/bin/clang --version | head -n 1)"
+echo " Clang:     ${CLANG_INFO}"
 echo " GCC 64:    $(${GCC_DIR}/bin/aarch64-linux-android-gcc --version | head -n 2 | tail -n 1)"
 echo " GCC 32:    $(${GCC32_DIR}/bin/arm-linux-androideabi-gcc --version | head -n 2 | tail -n 1)"
 echo " Output:    ${OUT_DIR}"
@@ -89,13 +194,16 @@ make "${MAKE_ARGS[@]}" -j"${THREADS}"
 BUILD_END=$(date +"%s")
 DIFF=$((BUILD_END - BUILD_START))
 
+KERNEL_IMG=""
 echo "================================================"
 if [ -f "${OUT_DIR}/arch/arm64/boot/Image.gz-dtb" ]; then
+    KERNEL_IMG="${OUT_DIR}/arch/arm64/boot/Image.gz-dtb"
     echo "[+] Build successful!"
-    echo "    Image: ${OUT_DIR}/arch/arm64/boot/Image.gz-dtb"
+    echo "    Image: ${KERNEL_IMG}"
 elif [ -f "${OUT_DIR}/arch/arm64/boot/Image.gz" ]; then
+    KERNEL_IMG="${OUT_DIR}/arch/arm64/boot/Image.gz"
     echo "[+] Build successful!"
-    echo "    Image: ${OUT_DIR}/arch/arm64/boot/Image.gz"
+    echo "    Image: ${KERNEL_IMG}"
 elif [ -f "${OUT_DIR}/vmlinux" ]; then
     echo "[+] Build successful!"
     echo "    vmlinux: ${OUT_DIR}/vmlinux"
@@ -109,3 +217,7 @@ fi
 
 echo " Total build time: $((DIFF / 60)) minute(s) and $((DIFF % 60)) seconds."
 echo "================================================"
+
+if [ -n "${KERNEL_IMG}" ]; then
+    package_and_send_tg "${KERNEL_IMG}" "${DIFF}"
+fi
