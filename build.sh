@@ -158,11 +158,15 @@ PY
 
     echo "[*] Uploading $(basename "${zip_path}") to Telegram..."
     local tg_resp
-    tg_resp="$(curl -fsS -F "chat_id=${TG_CHAT_ID}" \
+    tg_resp="$(curl -sS --form-string "chat_id=${TG_CHAT_ID}" \
         -F "document=@${zip_path}" \
-        -F "caption=${caption}" \
-        -F "parse_mode=HTML" \
+        --form-string "caption=${caption}" \
+        --form-string "parse_mode=HTML" \
         "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendDocument")"
+    if ! echo "${tg_resp}" | grep -q '"ok":true'; then
+        echo "[-] Telegram upload failed: ${tg_resp}"
+        return 1
+    fi
     echo "[+] Telegram response: ${tg_resp}"
 }
 
