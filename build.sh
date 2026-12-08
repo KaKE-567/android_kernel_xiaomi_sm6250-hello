@@ -7,6 +7,7 @@ OUT_DIR="${KERNEL_DIR}/out"
 DEFCONFIG="${1:-curtana_defconfig}"
 AK3_DIR="${AK3_DIR:-/workspaces/AnyKernel3}"
 TG_ENV_FILE="${TG_ENV_FILE:-${HOME}/.kernel_tg.env}"
+BUILD_NUM_FILE="${BUILD_NUM_FILE:-${HOME}/.kernel_build_num}"
 
 # Load optional Telegram credentials without storing secrets in git
 if [ -f "${TG_ENV_FILE}" ]; then
@@ -61,8 +62,8 @@ package_and_send_tg() {
     local image_path="$1"
     local build_secs="$2"
     local tz="${BUILD_TZ:-Asia/Kolkata}"
-    local zip_date human_date zip_name zip_path stage_dir
-    local image_list zip_bytes zip_md5 clang_short ld_short commit_msg caption
+    local human_date zip_name zip_path stage_dir build_num last_num
+    local image_list zip_bytes zip_md5 commit_msg caption
 
     if [ ! -d "${AK3_DIR}" ]; then
         echo "[!] Skipping AnyKernel3 zip: ${AK3_DIR} not found."
@@ -73,9 +74,19 @@ package_and_send_tg() {
         return 0
     fi
 
-    zip_date="$(TZ="${tz}" date +"%d%m%Y")"
+    if [ -n "${BUILD_NUM:-}" ]; then
+        build_num="${BUILD_NUM}"
+    else
+        last_num=34
+        if [ -f "${BUILD_NUM_FILE}" ]; then
+            last_num="$(tr -dc "0-9" < "${BUILD_NUM_FILE}")"
+            last_num="${last_num:-34}"
+        fi
+        build_num=$((last_num + 1))
+    fi
+
     human_date="$(TZ="${tz}" date +"%A, %d %B %Y")"
-    zip_name="Hello+-curtana-kernelsu-${zip_date}.zip"
+    zip_name="ahello+_${build_num}.zip"
     zip_path="${OUT_DIR}/${zip_name}"
 
     stage_dir="$(mktemp -d)"
@@ -94,6 +105,10 @@ package_and_send_tg() {
     rm -f "${zip_path}"
     (cd "${stage_dir}" && zip -rq9 "${zip_path}" * -x "*.zip")
     rm -rf "${stage_dir}"
+
+    if [ -z "${BUILD_NUM:-}" ]; then
+        echo "${build_num}" > "${BUILD_NUM_FILE}"
+    fi
 
     zip_bytes="$(wc -c < "${zip_path}")"
     zip_md5="$(md5sum "${zip_path}" | cut -d" " -f1)"
