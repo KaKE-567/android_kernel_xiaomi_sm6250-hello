@@ -1095,6 +1095,7 @@ static int __device_suspend_noirq(struct device *dev, pm_message_t state, bool a
 	pm_callback_t callback = NULL;
 	const char *info = NULL;
 	int error = 0;
+	DECLARE_DPM_WATCHDOG_ON_STACK(wd);
 
 	TRACE_DEVICE(dev);
 	TRACE_SUSPEND(0);
@@ -1111,6 +1112,8 @@ static int __device_suspend_noirq(struct device *dev, pm_message_t state, bool a
 
 	if (dev->power.syscore || dev->power.direct_complete)
 		goto Complete;
+
+	dpm_watchdog_set(&wd, dev);
 
 	if (dev->pm_domain) {
 		info = "noirq power domain ";
@@ -1136,6 +1139,8 @@ static int __device_suspend_noirq(struct device *dev, pm_message_t state, bool a
 		dev->power.is_noirq_suspended = true;
 	else
 		async_error = error;
+
+	dpm_watchdog_clear(&wd);
 
 Complete:
 	complete_all(&dev->power.completion);
@@ -1253,6 +1258,7 @@ static int __device_suspend_late(struct device *dev, pm_message_t state, bool as
 	pm_callback_t callback = NULL;
 	const char *info = NULL;
 	int error = 0;
+	DECLARE_DPM_WATCHDOG_ON_STACK(wd);
 
 	TRACE_DEVICE(dev);
 	TRACE_SUSPEND(0);
@@ -1271,6 +1277,8 @@ static int __device_suspend_late(struct device *dev, pm_message_t state, bool as
 
 	if (dev->power.syscore || dev->power.direct_complete)
 		goto Complete;
+
+	dpm_watchdog_set(&wd, dev);
 
 	if (dev->pm_domain) {
 		info = "late power domain ";
@@ -1296,6 +1304,8 @@ static int __device_suspend_late(struct device *dev, pm_message_t state, bool as
 		dev->power.is_late_suspended = true;
 	else
 		async_error = error;
+
+	dpm_watchdog_clear(&wd);
 
 Complete:
 	TRACE_SUSPEND(error);
