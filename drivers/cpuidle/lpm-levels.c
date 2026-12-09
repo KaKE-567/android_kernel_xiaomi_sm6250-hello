@@ -1676,8 +1676,8 @@ static int lpm_suspend_enter(suspend_state_t state)
 static const struct platform_suspend_ops lpm_suspend_ops = {
 	.enter = lpm_suspend_enter,
 	.valid = suspend_valid_only_mem,
-	.prepare_late = lpm_suspend_prepare,
-	.wake = lpm_suspend_wake,
+	.prepare = lpm_suspend_prepare,
+	.finish = lpm_suspend_wake,
 };
 
 static const struct platform_s2idle_ops lpm_s2idle_ops = {

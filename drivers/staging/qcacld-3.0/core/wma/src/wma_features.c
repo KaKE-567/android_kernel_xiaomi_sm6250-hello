@@ -2669,7 +2669,12 @@ static void wma_acquire_wow_wakelock(t_wma_handle *wma, int wake_reason)
 		ms = WMA_ROAM_HO_WAKE_LOCK_DURATION;
 		break;
 	default:
-		return;
+		if (wake_reason == WOW_REASON_UNSPECIFIED ||
+		    wmi_get_runtime_pm_inprogress(wma->wmi_handle))
+			return;
+		wl = &wma->wow_wake_lock;
+		ms = 500;
+		break;
 	}
 
 	WMA_LOGA("Holding %d msec wake_lock", ms);

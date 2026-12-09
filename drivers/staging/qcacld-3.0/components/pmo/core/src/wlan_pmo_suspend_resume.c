@@ -1337,6 +1337,9 @@ void pmo_core_psoc_handle_initial_wake_up(void *cb_ctx)
 
 	psoc_ctx = pmo_psoc_get_priv(psoc);
 	pmo_core_update_wow_initial_wake_up(psoc_ctx, true);
+	if (!pmo_tgt_psoc_get_runtime_pm_in_progress(psoc))
+		qdf_wake_lock_timeout_acquire(&psoc_ctx->wow.wow_wake_lock,
+					      PMO_WAKE_LOCK_TIMEOUT);
 
 	pmo_psoc_put_ref(psoc);
 
