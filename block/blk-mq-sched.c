@@ -261,19 +261,25 @@ void blk_mq_sched_request_inserted(struct request *rq)
 EXPORT_SYMBOL_GPL(blk_mq_sched_request_inserted);
 
 static bool blk_mq_sched_bypass_insert(struct blk_mq_hw_ctx *hctx,
-				       struct request *rq)
+				       struct request *rq, bool at_head)
 {
-	if (rq->tag == -1) {
+	bool preempt = rq->rq_flags & RQF_PREEMPT;
+
+	if (rq->tag == -1 && !preempt) {
 		rq->rq_flags |= RQF_SORTED;
 		return false;
 	}
 
 	/*
-	 * If we already have a real request tag, send directly to
-	 * the dispatch list.
+	 * Preempt requests (e.g. SCSI quiesce/PM sync) and requests that
+	 * already hold a driver tag must bypass the elevator onto
+	 * hctx->dispatch so they are not starved behind deferred I/O.
 	 */
 	spin_lock(&hctx->lock);
-	list_add(&rq->queuelist, &hctx->dispatch);
+	if (at_head || rq->tag != -1)
+		list_add(&rq->queuelist, &hctx->dispatch);
+	else
+		list_add_tail(&rq->queuelist, &hctx->dispatch);
 	spin_unlock(&hctx->lock);
 	return true;
 }
@@ -368,7 +374,8 @@ void blk_mq_sched_insert_request(struct request *rq, bool at_head,
 		return;
 	}
 
-	if (e && blk_mq_sched_bypass_insert(hctx, rq))
+	if ((e || (rq->rq_flags & RQF_PREEMPT)) &&
+	    blk_mq_sched_bypass_insert(hctx, rq, at_head))
 		goto run;
 
 	if (e && e->type->ops.mq.insert_requests) {
@@ -406,7 +413,7 @@ void blk_mq_sched_insert_requests(struct request_queue *q,
 		list_for_each_entry_safe(rq, next, list, queuelist) {
 			if (WARN_ON_ONCE(rq->tag != -1)) {
 				list_del_init(&rq->queuelist);
-				blk_mq_sched_bypass_insert(hctx, rq);
+				blk_mq_sched_bypass_insert(hctx, rq, true);
 			}
 		}
 	}
