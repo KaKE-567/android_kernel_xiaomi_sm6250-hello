@@ -66,8 +66,8 @@
 		qcom,gpu-quirk-hfi-use-reg;
 		qcom,gpu-quirk-secvid-set-once;
 
-		/* <HZ/12> */
-		qcom,idle-timeout = <64>;
+		/* 100ms to avoid GMU slumber/TZ reset on brief frame hitches */
+		qcom,idle-timeout = <100>;
 
 		qcom,highest-bank-bit = <14>;
 
@@ -128,6 +128,8 @@
 		qcom,ca-busy-penalty = <12000>;
 
 		qcom,gpu-speed-bin = <0x41a0 0x1fe00000 21>;
+
+		qcom,mempool-max-pages = <8192>;
 
 		/* GPU Mempools */
 		qcom,gpu-mempools {

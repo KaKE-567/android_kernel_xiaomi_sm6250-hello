@@ -28,6 +28,7 @@
 #include <linux/slab.h>
 #include <linux/workqueue.h>
 #include <linux/kthread.h>
+#include <uapi/linux/sched/types.h>
 #include <linux/mailbox_client.h>
 #include <linux/ipc_logging.h>
 #include <soc/qcom/subsystem_notif.h>
@@ -1954,9 +1955,16 @@ struct qcom_glink *qcom_glink_native_probe(struct device *dev,
 		return ERR_CAST(glink->mbox_chan);
 	}
 
-	kthread_init_worker(&glink->kworker);
-	glink->task = kthread_run(kthread_worker_fn, &glink->kworker,
-				  "glink_%s", glink->name);
+	{
+		struct sched_param param = { .sched_priority = 1 };
+
+		kthread_init_worker(&glink->kworker);
+		glink->task = kthread_run(kthread_worker_fn, &glink->kworker,
+					  "glink_%s", glink->name);
+		if (!IS_ERR(glink->task))
+			sched_setscheduler_nocheck(glink->task, SCHED_FIFO,
+						   &param);
+	}
 	if (IS_ERR(glink->task)) {
 		dev_err(dev, "failed to spawn intent kthread %ld\n",
 			PTR_ERR(glink->task));

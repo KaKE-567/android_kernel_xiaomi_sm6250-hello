@@ -40,7 +40,7 @@
 				qcom,psci-mode = <0x4>;
 				qcom,entry-latency-us = <2752>;
 				qcom,exit-latency-us = <3048>;
-				qcom,min-residency-us = <6118>;
+				qcom,min-residency-us = <9000>;
 				qcom,min-child-idx = <2>;
 				qcom,is-reset;
 			};
@@ -95,7 +95,7 @@
 					qcom,psci-cpu-mode = <0x3>;
 					qcom,entry-latency-us = <549>;
 					qcom,exit-latency-us = <901>;
-					qcom,min-residency-us = <1774>;
+					qcom,min-residency-us = <5000>;
 					qcom,is-reset;
 					qcom,use-broadcast-timer;
 				};
@@ -106,7 +106,7 @@
 					qcom,psci-cpu-mode = <0x4>;
 					qcom,entry-latency-us = <702>;
 					qcom,exit-latency-us = <915>;
-					qcom,min-residency-us = <4001>;
+					qcom,min-residency-us = <9000>;
 					qcom,is-reset;
 					qcom,use-broadcast-timer;
 				};

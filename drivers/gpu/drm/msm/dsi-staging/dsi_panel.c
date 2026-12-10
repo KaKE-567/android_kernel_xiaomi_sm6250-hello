@@ -4201,6 +4201,7 @@ int dsi_panel_disable(struct dsi_panel *panel)
 		if (panel->special_panel == DSI_SPECIAL_PANEL_TIANMA)
 			lcd_esd_enable(false);
 
+		panel->panel_initialized = false;
 		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_OFF);
 		if (rc) {
 			/*
@@ -4213,8 +4214,9 @@ int dsi_panel_disable(struct dsi_panel *panel)
 					panel->name, rc);
 			rc = 0;
 		}
+	} else {
+		panel->panel_initialized = false;
 	}
-	panel->panel_initialized = false;
 	panel->power_mode = SDE_MODE_DPMS_OFF;
 
 	mutex_unlock(&panel->panel_lock);

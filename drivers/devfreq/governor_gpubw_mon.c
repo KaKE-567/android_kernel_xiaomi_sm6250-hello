@@ -20,11 +20,11 @@
 #include "governor.h"
 
 #define MIN_BUSY                1000
-#define LONG_FLOOR              50000
+#define LONG_FLOOR              20000
 #define HIST                    5
 #define TARGET                  80
-#define CAP                     75
-#define WAIT_THRESHOLD          10
+#define CAP                     50
+#define WAIT_THRESHOLD          5
 /* AB vote is in multiple of BW_STEP Mega bytes */
 #define BW_STEP                 160
 

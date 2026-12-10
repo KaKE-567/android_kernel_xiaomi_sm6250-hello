@@ -707,8 +707,8 @@ static ssize_t down_rate_limit_us_store(struct gov_attr_set *attr_set,
 	if (kstrtouint(buf, 10, &rate_limit_us))
 		return -EINVAL;
 
-	if (rate_limit_us < 4000)
-		rate_limit_us = 4000;
+	if (rate_limit_us < 16000)
+		rate_limit_us = 16000;
 
 	tunables->down_rate_limit_us = rate_limit_us;
 
@@ -1023,7 +1023,7 @@ static int sugov_init(struct cpufreq_policy *policy)
 
 	tunables->hispeed_load = DEFAULT_HISPEED_LOAD;
 	tunables->hispeed_freq = policy->cpuinfo.max_freq;
-	tunables->up_rate_limit_us = 500;
+	tunables->up_rate_limit_us = 0;
 	tunables->down_rate_limit_us = 40000;
 	tunables->iowait_boost_enable = true;
 	tunables->pl = true;

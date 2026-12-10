@@ -2538,8 +2538,8 @@ static void shrink_node_memcg(struct pglist_data *pgdat, struct mem_cgroup *memc
 	 * abort proportional reclaim if either the file or anon lru has already
 	 * dropped to zero at the first pass.
 	 */
-	scan_adjusted = (global_reclaim(sc) && !current_is_kswapd() &&
-			 sc->priority == DEF_PRIORITY);
+	/* Keep direct reclaim bounded by nr_to_reclaim to avoid long allocstalls */
+	scan_adjusted = false;
 
 	blk_start_plug(&plug);
 	while (nr[LRU_INACTIVE_ANON] || nr[LRU_ACTIVE_FILE] ||
@@ -3322,26 +3322,19 @@ static bool pgdat_balanced(pg_data_t *pgdat, int order, int classzone_idx)
 	unsigned long mark = -1;
 	struct zone *zone;
 
-	for (i = 0; i <= classzone_idx; i++) {
+	for (i = classzone_idx; i >= 0; i--) {
 		zone = pgdat->node_zones + i;
 
 		if (!managed_zone(zone))
 			continue;
 
 		mark = high_wmark_pages(zone);
-		if (zone_watermark_ok_safe(zone, order, mark, classzone_idx))
-			return true;
+		if (!zone_watermark_ok_safe(zone, order, mark, classzone_idx) &&
+		    zone_reclaimable_pages(zone) > mark)
+			return false;
 	}
 
-	/*
-	 * If a node has no populated zone within classzone_idx, it does not
-	 * need balancing by definition. This can happen if a zone-restricted
-	 * allocation tries to wake a remote kswapd.
-	 */
-	if (mark == -1)
-		return true;
-
-	return false;
+	return true;
 }
 
 /* Clear pgdat state for congested, dirty or under writeback. */

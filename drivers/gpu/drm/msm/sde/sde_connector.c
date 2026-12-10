@@ -1887,12 +1887,13 @@ static int sde_connector_atomic_check(struct drm_connector *connector,
 }
 
 static int esd_irq_count = 0;
+static unsigned long last_esd_jiffies;
 static bool tp_update_firmware = false;
 extern void lcd_esd_handler(bool en);
 
 void lcd_esd_enable(bool en)
 {
-	tp_update_firmware = en;
+	tp_update_firmware = !en;
 }
 EXPORT_SYMBOL(lcd_esd_enable);
 
@@ -1904,7 +1905,7 @@ static void esd_recovery(int irq, void *data)
 	struct drm_event event;
 	bool panel_on = true;
 
-	if (!conn && !conn->display) {
+	if (!conn || !conn->display) {
 		SDE_ERROR("not able to get connector object\n");
 		return ;
 	}
@@ -1917,6 +1918,10 @@ static void esd_recovery(int irq, void *data)
 
 	if (!panel->panel_initialized)
 		return;
+
+	if (time_after(jiffies, last_esd_jiffies + msecs_to_jiffies(1000)))
+		esd_irq_count = 0;
+	last_esd_jiffies = jiffies;
 
 	esd_irq_count++;
 
