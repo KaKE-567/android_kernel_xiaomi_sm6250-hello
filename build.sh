@@ -95,6 +95,15 @@ package_and_send_tg() {
     cp -f "${image_path}" "${stage_dir}/"
     image_list="$(basename "${image_path}")"
 
+    # The bootloader ignores DTBs appended to Image.gz-dtb and uses the boot
+    # image's own dtb section; ak3-core.sh's fdt loop ($home/dtb before
+    # $split_img/dtb) makes magiskboot repack with ours if staged as `dtb`.
+    base_dtb="${OUT_DIR}/arch/arm64/boot/dts/qcom/cust-atoll-ab.dtb"
+    if [ -f "${base_dtb}" ]; then
+        cp -f "${base_dtb}" "${stage_dir}/dtb"
+        image_list="${image_list}, dtb"
+    fi
+
     if [ -f "${OUT_DIR}/arch/arm64/boot/dtbo.img" ]; then
         cp -f "${OUT_DIR}/arch/arm64/boot/dtbo.img" "${stage_dir}/dtbo.img"
     fi
