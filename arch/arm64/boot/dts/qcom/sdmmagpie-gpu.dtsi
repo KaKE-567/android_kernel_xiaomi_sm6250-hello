@@ -129,13 +129,12 @@
 
 		qcom,gpu-speed-bin = <0x41a0 0x1fe00000 21>;
 
-		qcom,mempool-max-pages = <8192>;
-
 		/* GPU Mempools */
 		qcom,gpu-mempools {
 			#address-cells = <1>;
 			#size-cells = <0>;
 			compatible = "qcom,gpu-mempools";
+			qcom,mempool-max-pages = <8192>;
 
 			/* 4K Page Pool configuration */
 			qcom,gpu-mempool@0 {
